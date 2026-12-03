@@ -26,6 +26,8 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody>();
+        // Bola diam tidak boleh tidur, supaya musuh (collider tanpa Rigidbody) tetap memicu tabrakan.
+        rb.sleepThreshold = 0f;
         count = 0;
         timeLeft = timeLimit;
         SetCountText();
