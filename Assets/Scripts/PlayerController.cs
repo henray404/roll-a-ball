@@ -1,20 +1,26 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
 public class PlayerController : MonoBehaviour
 {
     public float speed = 10;
-    public float timeLimit = 45f;
+    public float timeLimit = 60f;
+    public float boostMultiplier = 2f;
+    public float boostDuration = 5f;
+    public float enemySpeedStep = 0.25f;
     public TextMeshProUGUI countText;
     public TextMeshProUGUI timerText;
     public GameObject winTextObject;
+    public NavMeshAgent enemyAgent;
 
     private Rigidbody rb;
     private int count;
     private float movementX;
     private float movementY;
     private float timeLeft;
+    private float boostUntil;
     private bool finished;
 
     void Start()
@@ -39,24 +45,29 @@ public class PlayerController : MonoBehaviour
         if (count >= 12)
         {
             finished = true;
-            winTextObject.SetActive(true);
+            ShowEndText("You Win!");
             Destroy(GameObject.FindGameObjectWithTag("Enemy"));
         }
     }
 
-    // Modifikasi sendiri: batas waktu. Habis waktu sebelum 12 pickup = kalah.
+    // Modifikasi: batas waktu. Habis waktu sebelum 12 pickup = kalah.
     void Update()
     {
         if (finished) return;
         timeLeft -= Time.deltaTime;
-        timerText.text = "Time: " + Mathf.CeilToInt(Mathf.Max(timeLeft, 0f));
+        timerText.text = "Time: " + Mathf.CeilToInt(Mathf.Max(timeLeft, 0f)) + (IsBoosted() ? "\nSPEED x2" : "");
         if (timeLeft <= 0f) Lose();
+    }
+
+    bool IsBoosted()
+    {
+        return Time.time < boostUntil;
     }
 
     void FixedUpdate()
     {
         Vector3 movement = new Vector3(movementX, 0.0f, movementY);
-        rb.AddForce(movement * speed);
+        rb.AddForce(movement * speed * (IsBoosted() ? boostMultiplier : 1f));
     }
 
     void OnTriggerEnter(Collider other)
@@ -65,7 +76,15 @@ public class PlayerController : MonoBehaviour
         {
             other.gameObject.SetActive(false);
             count = count + 1;
+            // Modifikasi: musuh makin cepat tiap pickup diambil.
+            if (enemyAgent != null) enemyAgent.speed += enemySpeedStep;
             SetCountText();
+        }
+        // Modifikasi: power-up kecepatan sementara.
+        else if (other.gameObject.CompareTag("PowerUp"))
+        {
+            other.gameObject.SetActive(false);
+            boostUntil = Time.time + boostDuration;
         }
     }
 
@@ -74,11 +93,16 @@ public class PlayerController : MonoBehaviour
         if (collision.gameObject.CompareTag("Enemy")) Lose();
     }
 
+    void ShowEndText(string message)
+    {
+        winTextObject.SetActive(true);
+        winTextObject.GetComponent<TextMeshProUGUI>().text = message + "\nPress R to restart";
+    }
+
     void Lose()
     {
         finished = true;
-        winTextObject.SetActive(true);
-        winTextObject.GetComponent<TextMeshProUGUI>().text = "You Lose!";
+        ShowEndText("You Lose!");
         Destroy(gameObject);
     }
 }

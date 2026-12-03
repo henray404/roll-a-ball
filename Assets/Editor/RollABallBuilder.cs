@@ -72,6 +72,7 @@ public static class RollABallBuilder
             if (!AssetDatabase.IsValidFolder("Assets/" + d)) AssetDatabase.CreateFolder("Assets", d);
         AddTag("PickUp");
         AddTag("Enemy");
+        AddTag("PowerUp");
 
         const string scenePath = "Assets/Scenes/MiniGame.unity";
         AssetDatabase.DeleteAsset(scenePath);
@@ -85,6 +86,7 @@ public static class RollABallBuilder
         var pickMat = Mat("PickUp", new Color32(255, 200, 0, 255), 0.25f);
         var enemyMat = Mat("Enemy", new Color32(200, 40, 40, 255), 0.25f);
         var dynMat = Mat("Dynamic Obstacle", new Color32(120, 80, 160, 255), 0.25f);
+        var boostMat = Mat("PowerUp", new Color32(60, 220, 90, 255), 0.75f);
 
         var ground = Prim(PrimitiveType.Plane, "Ground", Vector3.zero, new Vector3(2, 1, 2), bg);
         var player = Prim(PrimitiveType.Sphere, "Player", new Vector3(0, 0.5f, 0), Vector3.one, playerMat);
@@ -100,6 +102,7 @@ public static class RollABallBuilder
         pi.notificationBehavior = PlayerNotifications.SendMessages;
         var pc = player.AddComponent<PlayerController>();
         pc.speed = 10;
+        pc.timeLimit = 60;
 
         // Lesson 3: camera
         var cam = Camera.main;
@@ -135,17 +138,27 @@ public static class RollABallBuilder
             p.transform.position = new Vector3(s.x, 0.5f, s.y);
         }
 
+        // Modifikasi: power-up kecepatan
+        var boost = Prim(PrimitiveType.Cube, "SpeedPowerUp", new Vector3(0, 0.5f, 3.5f), Vector3.one * 0.6f, boostMat);
+        boost.tag = "PowerUp";
+        boost.GetComponent<BoxCollider>().isTrigger = true;
+        var brb = boost.AddComponent<Rigidbody>();
+        brb.useGravity = false;
+        brb.isKinematic = true;
+        boost.AddComponent<Rotator>();
+
         // Lesson 7: UI
         var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler), typeof(UnityEngine.UI.GraphicRaycaster));
         canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
         new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         pc.countText = Text("CountText", canvasGo.transform, "Count Text", new Vector2(0, 1), new Vector2(10, -10), new Vector2(200, 50), TextAlignmentOptions.TopLeft);
-        pc.timerText = Text("TimerText", canvasGo.transform, "Time: 45", new Vector2(1, 1), new Vector2(-10, -10), new Vector2(240, 50), TextAlignmentOptions.TopRight);
+        pc.timerText = Text("TimerText", canvasGo.transform, "Time: 60", new Vector2(1, 1), new Vector2(-10, -10), new Vector2(240, 100), TextAlignmentOptions.TopRight);
         var win = Text("WinText", canvasGo.transform, "You Win!", new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(400, 100), TextAlignmentOptions.Center);
         win.color = Color.black;
         win.fontSize = 32;
         win.fontStyle = FontStyles.Bold;
         pc.winTextObject = win.gameObject;
+        win.gameObject.AddComponent<RestartOnR>();
 
         // Lesson 8: static obstacles, NavMesh, enemy, dynamic obstacles
         Prim(PrimitiveType.Cube, "Obstacle 1", new Vector3(-3.5f, 0.5f, 0), new Vector3(4, 1, 1), wallMat, ground.transform);
@@ -154,13 +167,14 @@ public static class RollABallBuilder
         var surface = ground.AddComponent<NavMeshSurface>();
         surface.collectObjects = CollectObjects.Children;
         surface.BuildNavMesh();
-        AssetDatabase.CreateFolder("Assets/Scenes", "MiniGame");
+        if (!AssetDatabase.IsValidFolder("Assets/Scenes/MiniGame")) AssetDatabase.CreateFolder("Assets/Scenes", "MiniGame");
         AssetDatabase.CreateAsset(surface.navMeshData, "Assets/Scenes/MiniGame/NavMesh-Ground.asset");
 
         var enemy = new GameObject("Enemy");
         enemy.transform.position = new Vector3(-8, 0, 8);
         var agent = enemy.AddComponent<NavMeshAgent>();
         agent.speed = 3f;
+        pc.enemyAgent = agent;
         enemy.AddComponent<EnemyMovement>().player = player.transform;
         var body = Prim(PrimitiveType.Cube, "EnemyBody", new Vector3(-8, 0.5f, 8), new Vector3(0.5f, 1, 0.5f), enemyMat, enemy.transform);
         body.tag = "Enemy";
